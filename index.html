@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 用量查询</title>
+<style>
+  :root{
+    --bg1:#f4f6fb; --bg2:#e9edf6;
+    --card:rgba(255,255,255,.55); --card-br:rgba(13,20,40,.10);
+    --txt:#182036; --muted:#5c6b85; --accent:#2c64ed; --accent2:#0aa37e;
+    --ok:#0aa37e; --bad:#e5484d; --warn:#a86b00;
+    --shadow:0 10px 30px rgba(30,50,100,.10);
+    --panel:rgba(255,255,255,.65); --panel2:rgba(255,255,255,.85);
+    --input-bg:rgba(255,255,255,.8);
+    --note-bg:rgba(44,100,237,.08); --note-br:rgba(44,100,237,.25); --note-txt:#1a2c56;
+    --toast-bg:#ffffff;
+    --btn-bg:rgba(255,255,255,.7); --glow-hover:rgba(13,20,40,.08);
+    --overlay-bg:rgba(20,30,60,.4);
+    --green:#0aa37e; --red:#e5484d; --orange:#a86b00;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg1:#0d1117; --bg2:#11151d;
+      --card:rgba(255,255,255,.05); --card-br:rgba(255,255,255,.12);
+      --txt:#eaf0ff; --muted:#93a0bd; --accent:#4f8cff; --accent2:#22d3a6;
+      --ok:#22d3a6; --bad:#ff6b6b; --warn:#ffcc66;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --panel:rgba(20,26,40,.6); --panel2:rgba(28,36,56,.8);
+      --input-bg:rgba(255,255,255,.08);
+      --note-bg:rgba(79,140,255,.1); --note-br:rgba(79,140,255,.25); --note-txt:#cfe0ff;
+      --toast-bg:#1b2540;
+      --btn-bg:rgba(255,255,255,.08); --glow-hover:rgba(255,255,255,.14);
+      --overlay-bg:rgba(0,0,0,.6);
+      --green:#22d3a6; --red:#ff6b6b; --orange:#ffcc66;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--txt); min-height:100vh; line-height:1.5;
+    background:
+      radial-gradient(1000px 600px at 85% -10%, rgba(44,100,237,.18), transparent 60%),
+      radial-gradient(800px 500px at -5% 25%, rgba(10,163,126,.14), transparent 55%),
+      radial-gradient(700px 500px at 60% 120%, rgba(168,85,247,.12), transparent 60%),
+      linear-gradient(160deg, #ffffff, var(--bg2));
+    background-attachment:fixed;
+  }
+  @media (prefers-color-scheme: dark){
+    body{
+      background:
+        radial-gradient(1000px 600px at 85% -10%, rgba(79,140,255,.18), transparent 60%),
+        radial-gradient(800px 500px at -5% 25%, rgba(34,211,166,.13), transparent 55%),
+        radial-gradient(700px 500px at 60% 120%, rgba(168,85,247,.18), transparent 60%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+    }
+  }
+  /* 粒子背景层：固定全屏，内容浮于其上，不遮挡交互 */
+  .particles-bg{position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
+  .particles-bg [data-container]{width:100%; height:100%}
+
+  .container{position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:28px 20px 60px;}
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:16px; flex-wrap:wrap; margin-bottom:18px;
+  }
+  .brand{display:flex; align-items:center; gap:12px}
+  .brand .logo{
+    width:40px; height:40px; border-radius:12px;
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    display:grid; place-items:center; font-weight:800; font-size:18px; color:#fff;
+    box-shadow:0 6px 18px rgba(44,100,237,.3);
+  }
+  .brand h1{font-size:20px; margin:0; letter-spacing:.3px}
+  .brand p{margin:2px 0 0; color:var(--muted); font-size:12px}
+
+  .toolbar{display:flex; gap:10px; align-items:center}
+  .btn{
+    display:inline-flex; align-items:center; gap:7px;
+    padding:10px 16px; border:1px solid var(--card-br); border-radius:11px;
+    background:var(--btn-bg); color:var(--txt); cursor:pointer;
+    font-size:14px; transition:.15s; font-weight:500; font-family:inherit;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .btn:hover{background:var(--glow-hover); transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(135deg, var(--accent), #3b78ff); border:none; color:#fff}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.5; cursor:not-allowed; transform:none}
+  .btn .spin{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .status-line{color:var(--muted); font-size:13px; margin-bottom:14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .status-line .dot{width:8px; height:8px; border-radius:50%; background:var(--muted); display:inline-block}
+  .status-line .dot.loading{background:var(--accent); animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .badge{font-size:11px; padding:2px 8px; border-radius:20px; background:var(--note-bg); color:var(--note-txt); border:1px solid var(--note-br)}
+
+  /* 瀑布流：横向多列容器，卡片按最短列动态分配 */
+  .grid{display:flex; align-items:flex-start; gap:16px}
+  .grid-col{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:16px}
+
+  .card{
+    background:var(--card); border:1px solid var(--card-br);
+    border-radius:16px; padding:18px; position:relative; overflow:hidden;
+    box-shadow:var(--shadow); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    transition:.15s;
+  }
+  .card:hover{border-color:var(--accent); transform:translateY(-2px)}
+  .card.error{border-color:rgba(229,72,77,.45)}
+  .card .card-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px}
+  .card .provider-name{display:flex; align-items:center; gap:10px; font-weight:600; font-size:15px; min-width:0}
+  .card .provider-name .nm{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .provider-badge{
+    width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
+    font-weight:700; font-size:14px; color:#fff; flex-shrink:0;
+  }
+  .card .card-actions{display:flex; gap:6px}
+  .icon-btn{
+    background:none; border:1px solid var(--card-br); color:var(--muted);
+    border-radius:8px; width:28px; height:28px; cursor:pointer; font-size:13px; transition:.15s;
+    display:grid; place-items:center;
+  }
+  .icon-btn:hover{color:var(--txt); border-color:var(--accent)}
+  .icon-btn.danger:hover{color:var(--bad); border-color:var(--bad)}
+
+  .metric{display:flex; align-items:baseline; justify-content:space-between; padding:8px 0; border-top:1px solid var(--card-br)}
+  .metric:first-of-type{border-top:none}
+  .metric .k{color:var(--muted); font-size:13px; margin-right:12px; word-break:break-all}
+  .metric .v{font-size:15px; font-weight:600; text-align:right; word-break:break-all}
+  .metric.emph .v{font-size:21px; color:var(--green); font-weight:700}
+
+  .card .error-msg{color:var(--bad); font-size:13px; padding:10px 0; word-break:break-all}
+  .card .loading-msg{color:var(--muted); font-size:13px; padding:12px 0; display:flex; align-items:center; gap:8px}
+
+  .empty{
+    text-align:center; padding:60px 20px; color:var(--muted);
+    border:1px dashed var(--card-br); border-radius:16px;
+    background:var(--card); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+
+  /* modal */
+  .overlay{
+    position:fixed; inset:0; background:var(--overlay-bg);
+    display:none; align-items:center; justify-content:center; padding:20px; z-index:100;
+    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  }
+  .overlay.open{display:flex}
+  .modal{
+    background:var(--panel2); border:1px solid var(--card-br); border-radius:18px;
+    width:100%; max-width:540px; max-height:90vh; overflow-y:auto; padding:26px;
+    box-shadow:var(--shadow); animation:pop .18s ease;
+  }
+  @keyframes pop{from{transform:scale(.96); opacity:0}}
+  .modal h2{margin:0 0 18px; font-size:18px}
+  .form-group{margin-bottom:16px}
+  .form-group label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+  .form-group input, .form-group select{
+    width:100%; padding:10px 12px; border:1px solid var(--card-br); border-radius:10px;
+    background:var(--input-bg); color:var(--txt); font-size:14px; outline:none; font-family:inherit;
+  }
+  .form-group input:focus, .form-group select:focus{border-color:var(--accent)}
+  .hint{font-size:12px; color:var(--muted); margin-top:5px; line-height:1.5}
+  .modal-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:22px}
+
+  .toast-wrap{position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:8px}
+  .toast{
+    background:var(--toast-bg); border:1px solid var(--card-br); padding:11px 18px; border-radius:11px;
+    font-size:13px; box-shadow:var(--shadow); animation:pop .18s ease; color:var(--txt);
+  }
+  .toast.error{border-color:var(--bad); color:var(--bad)}
+  .toast.success{border-color:var(--ok); color:var(--ok)}
+
+  /* ---- 页签 ---- */
+  .tabs{display:flex; gap:8px; margin-bottom:18px}
+  .tab{
+    padding:9px 18px; border:1px solid var(--card-br); border-radius:11px; background:var(--btn-bg);
+    color:var(--muted); cursor:pointer; font-size:14px; font-weight:500; font-family:inherit; transition:.15s;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .tab:hover{color:var(--txt)}
+  .tab.active{background:linear-gradient(135deg, var(--accent), #3b78ff); color:#fff; border-color:transparent}
+
+  /* ---- 统计 ---- */
+  .hero-stats{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:16px}
+  .hero-card{
+    flex:1 1 180px; min-width:180px; padding:16px 18px; border-radius:14px;
+    background:var(--card); border:1px solid var(--card-br); box-shadow:var(--shadow);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  }
+  .hero-card .hk{font-size:12px; color:var(--muted)}
+  .hero-card .hv{font-size:24px; font-weight:700; margin-top:4px}
+  .hero-card .hv.green{color:var(--green)}
+  .hero-card .hv.accent{color:var(--accent)}
+  .hero-card .hs{font-size:11px; color:var(--muted); margin-top:3px}
+
+  .panel{
+    background:var(--card); border:1px solid var(--card-br); border-radius:14px; padding:16px 18px;
+    box-shadow:var(--shadow); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    margin-bottom:16px;
+  }
+  .panel.half{flex:1 1 360px}
+  .panel-title{font-size:14px; font-weight:600; margin-bottom:12px; display:flex; align-items:center; gap:8px}
+  .muted{color:var(--muted); font-weight:400; font-size:12px}
+
+  .data-table{width:100%; border-collapse:collapse; font-size:13px}
+  .data-table th{text-align:left; color:var(--muted); font-weight:500; padding:6px 8px; border-bottom:1px solid var(--card-br); white-space:nowrap}
+  .data-table td{padding:6px 8px; border-bottom:1px solid var(--card-br); word-break:break-all}
+  .data-table tr:last-child td{border-bottom:none}
+  .data-table .num{text-align:right; font-variant-numeric:tabular-nums}
+  .data-table .ok{color:var(--green)}
+  .data-table .err{color:var(--bad)}
+
+  .chart{width:100%; height:200px}
+  .chart svg{width:100%; height:100%; display:block}
+
+  .pager{display:flex; gap:6px; align-items:center; margin-top:10px; flex-wrap:wrap}
+  .pager .page-btn{padding:4px 10px; border:1px solid var(--card-br); border-radius:7px; background:var(--btn-bg); color:var(--txt); cursor:pointer; font-size:12px}
+  .pager .page-btn.cur{background:var(--accent); color:#fff; border-color:transparent}
+  .pager .page-btn:disabled{opacity:.4; cursor:not-allowed}
+  .mini-input{
+    padding:8px 10px; border:1px solid var(--card-br); border-radius:9px; background:var(--input-bg);
+    color:var(--txt); font-size:13px; outline:none; font-family:inherit;
+  }
+  .mini-input:focus{border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="particles-bg" data-main-particles-component data-theme="light" data-density="160" data-particles-scale="0.7">
+  <div data-container></div>
+</div>
+
+<div class="container">
+  <header>
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AI 用量查询</h1>
+        <p>余额 / TokenPlan 用量 一站式查看 · 本地服务</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button class="btn" id="addBtn">＋ 添加提供商</button>
+      <button class="btn primary" id="refreshBtn">⟳ 刷新全部</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" id="tabQuery" onclick="switchTab('query')">📊 用量查询</button>
+    <button class="tab" id="tabStats" onclick="switchTab('stats')">📈 用量统计</button>
+  </div>
+
+  <!-- 用量查询页签 -->
+  <div id="viewQuery">
+    <div class="status-line">
+      <span class="dot" id="dot"></span>
+      <span id="statusText">准备就绪</span>
+      <span class="badge">打开页面自动刷新已开启</span>
+    </div>
+
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" style="display:none;">
+      还没有配置提供商。<br><br>
+      <button class="btn primary" onclick="openModal()">＋ 添加第一个提供商</button>
+    </div>
+  </div>
+
+  <!-- 用量统计页签 -->
+  <div id="viewStats" style="display:none;">
+    <div class="status-line">
+      <span class="badge">统计范围</span>
+      <select id="statRange" onchange="loadStats()">
+        <option value="today">今天</option>
+        <option value="1d">近 24 小时</option>
+        <option value="7d" selected>近 7 天</option>
+        <option value="14d">近 14 天</option>
+        <option value="30d">近 30 天</option>
+        <option value="all">全部</option>
+      </select>
+      <button class="btn" id="syncSessionsBtn" onclick="syncSessions()">🔄 同步会话日志</button>
+    </div>
+
+    <div class="hero-stats" id="heroStats"></div>
+    <div class="panel">
+      <div class="panel-title">趋势</div>
+      <div id="trendChart" class="chart"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">请求日志 <span class="muted" id="logCount"></span></div>
+      <table class="data-table" id="logTable">
+        <thead><tr>
+          <th>时间</th><th>来源</th><th>模型</th><th>输入</th><th>输出</th>
+          <th>缓存R/W</th><th>成本</th><th>状态</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="pager" id="logPager"></div>
+    </div>
+
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
+      <div class="panel half">
+        <div class="panel-title">按提供商</div>
+        <table class="data-table" id="providerTable">
+          <thead><tr><th>提供商</th><th>请求</th><th>Tokens</th><th>成本</th><th>成功率</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="panel half">
+        <div class="panel-title">按模型</div>
+        <table class="data-table" id="modelTable">
+          <thead><tr><th>模型</th><th>请求</th><th>Tokens</th><th>成本</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">定价管理 <span class="muted">（每百万 token 美元）</span></div>
+      <table class="data-table" id="pricingTable">
+        <thead><tr><th>模型</th><th>输入</th><th>输出</th><th>缓存读</th><th>缓存写</th><th>操作</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="pModel" placeholder="模型 ID" class="mini-input">
+        <input type="number" id="pIn" placeholder="输入价" class="mini-input" style="width:70px">
+        <input type="number" id="pOut" placeholder="输出价" class="mini-input" style="width:70px">
+        <input type="number" id="pCR" placeholder="缓存读" class="mini-input" style="width:70px">
+        <input type="number" id="pCW" placeholder="缓存写" class="mini-input" style="width:70px">
+        <button class="btn" onclick="addPricing()">＋ 添加定价</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">添加提供商</h2>
+    <div class="form-group">
+      <label>提供商类型</label>
+      <select id="fType"></select>
+      <div class="hint" id="typeDesc"></div>
+    </div>
+    <div class="form-group">
+      <label>显示名称</label>
+      <input type="text" id="fName" placeholder="显示名称">
+    </div>
+    <div id="dynamicFields"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn primary" id="saveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const API = {
+  providers: '/api/providers',
+  adapters: '/api/adapters',
+  query: '/api/query',
+};
+
+let providers = [];
+let adapters = {};
+let editingId = null;
+let colCount = 3;
+let resizeTimer = null;
+
+const colors = ['#4f7cff','#6a5cff','#22d3a6','#f59e0b','#f87171','#22d3ee','#a78bfa','#f472b6'];
+
+function init() {
+  bindEvents();
+  loadAdapters().then(() => {
+    loadProviders();
+    refreshAll();   // 打开页面自动刷新
+  });
+}
+
+/* 计算瀑布流列数（响应式） */
+function calcColCount() {
+  const w = window.innerWidth;
+  if (w >= 1100) return 3;
+  if (w >= 760) return 2;
+  return 1;
+}
+
+/* 构建 N 个空列容器 */
+function buildColumns(grid) {
+  grid.innerHTML = '';
+  colCount = calcColCount();
+  for (let i = 0; i < colCount; i++) {
+    const col = document.createElement('div');
+    col.className = 'grid-col';
+    grid.appendChild(col);
+  }
+}
+
+/*
+ * 稳定瀑布流：卡片按顺序轮流放入各列（round-robin）。
+ * 关键：只在 renderGrid / resize 时分配，查询结果变化【不】重排，
+ * 这样卡片位置固定、不跳动、不产生空白。
+ */
+function distributeCards(grid) {
+  const cols = Array.from(grid.children);
+  if (!cols.length) return;
+  // 按 DOM 顺序收集卡片（保持用户添加顺序）
+  const cards = Array.from(grid.querySelectorAll('.card'));
+  cards.forEach((card, i) => {
+    cols[i % cols.length].appendChild(card);
+  });
+}
+
+/* 窗口 resize 时防抖重排（保留顺序重新轮流分配） */
+function scheduleRebalance() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const grid = document.getElementById('grid');
+    if (!grid || grid.style.display === 'none') return;
+    const cards = Array.from(grid.querySelectorAll('.card'));
+    if (calcColCount() !== colCount) {
+      buildColumns(grid);
+      cards.forEach(c => grid.firstChild.appendChild(c));
+    }
+    distributeCards(grid);
+  }, 150);
+}
+
+function bindEvents() {
+  document.getElementById('addBtn').onclick = () => openModal();
+  document.getElementById('refreshBtn').onclick = refreshAll;
+  document.getElementById('fType').onchange = () => {
+    // 切换类型后按"新增"处理：避免旧类型的密码字段被错误保留
+    if (editingId) { editingId = null; document.getElementById('modalTitle').textContent = '添加提供商'; }
+    renderDynamicFields();
+    autoFillName();
+  };
+  document.getElementById('saveBtn').onclick = saveProvider;
+  window.addEventListener('resize', scheduleRebalance);
+}
+
+async function loadAdapters() {
+  const res = await fetch(API.adapters);
+  adapters = await res.json();
+  const sel = document.getElementById('fType');
+  sel.innerHTML = Object.keys(adapters).map(id =>
+    `<option value="${id}">${esc(adapters[id].name)}</option>`).join('');
+  renderDynamicFields();
+  autoFillName();
+}
+
+async function loadProviders() {
+  const res = await fetch(API.providers);
+  providers = await res.json();
+  renderGrid();
+}
+
+function setStatus(text, loading=false) {
+  document.getElementById('statusText').textContent = text;
+  document.getElementById('dot').className = 'dot' + (loading ? ' loading' : '');
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  if (!providers.length) {
+    grid.innerHTML = '';
+    empty.style.display = 'block'; grid.style.display='none'; return;
+  }
+  empty.style.display = 'none'; grid.style.display = 'flex';
+  buildColumns(grid);
+
+  providers.forEach((p, idx) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'card-' + p.id;
+    card.innerHTML = `
+      <div class="card-head">
+        <div class="provider-name">
+          <div class="provider-badge" style="background:${colors[idx % colors.length]}">${esc((p.name||'?').slice(0,1))}</div>
+          <span class="nm">${esc(p.name||p.type)}</span>
+          <span class="badge">${esc(adapters[p.type]?.name || p.type || '')}</span>
+        </div>
+        <div class="card-actions">
+          <button class="icon-btn" title="刷新" onclick="refreshOne('${escJs(p.id)}', this)">⟳</button>
+          <button class="icon-btn" title="编辑" onclick="openModal('${escJs(p.id)}')">✎</button>
+          <button class="icon-btn danger" title="删除" onclick="removeProvider('${escJs(p.id)}')">✕</button>
+        </div>
+      </div>
+      <div class="loading-msg">查询中…</div>
+    `;
+    grid.firstChild.appendChild(card);   // 先塞进第一列容器
+    refreshOne(p.id);
+  });
+  distributeCards(grid);   // 稳定轮流分配列
+}
+
+async function refreshOne(id, btnEl) {
+  const card = document.getElementById('card-' + id);
+  if (!card) return;
+  if (btnEl) btnEl.innerHTML = '<span class="spin">⟳</span>';
+  card.classList.remove('error');
+  clearCardBody(card);
+
+  const loadEl = document.createElement('div');
+  loadEl.className = 'loading-msg';
+  loadEl.textContent = '查询中…';
+  card.appendChild(loadEl);
+
+  try {
+    const res = await fetch(API.query, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({id})
+    });
+    const results = await res.json();
+    loadEl.remove();
+    const r = results[0];
+    renderResult(card, r);
+  } catch (e) {
+    loadEl.remove();
+    card.classList.add('error');
+    card.appendChild(errEl(String(e)));
+  } finally {
+    if (btnEl) btnEl.innerHTML = '⟳';
+  }
+}
+
+/* 清空卡片所有结果区（修复刷新数据累积） */
+function clearCardBody(card) {
+  card.querySelectorAll('.metric, .error-msg, .loading-msg').forEach(el => el.remove());
+}
+
+function renderResult(card, r) {
+  card.classList.remove('error');
+  clearCardBody(card);   // 关键：先清空旧数据再渲染
+  if (!r.ok) {
+    card.classList.add('error');
+    card.appendChild(errEl(r.error || '查询失败'));
+    return;
+  }
+  (r.rows || []).forEach((m) => {
+    const div = document.createElement('div');
+    div.className = 'metric' + (m.emph ? ' emph' : '');
+    const unit = m.unit ? ` ${esc(m.unit)}` : '';
+    div.innerHTML = `<span class="k">${esc(m.label)}</span><span class="v">${esc(m.value)}${unit}</span>`;
+    card.appendChild(div);
+  });
+  if (!r.rows || !r.rows.length) {
+    card.appendChild(errEl('无可用数据'));
+  }
+}
+
+function errEl(msg) {
+  const d = document.createElement('div');
+  d.className = 'error-msg';
+  d.textContent = msg;
+  return d;
+}
+
+async function refreshAll() {
+  const btn = document.getElementById('refreshBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin">⟳</span> 刷新中…';
+  setStatus('正在刷新全部提供商…', true);
+  try {
+    const res = await fetch(API.query, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    const results = await res.json();
+    results.forEach(r => {
+      const card = document.getElementById('card-' + r.id);
+      if (card) renderResult(card, r);
+    });
+    const okN = results.filter(r=>r.ok).length;
+    setStatus(`刷新完成：${okN}/${results.length} 成功`);
+  } catch (e) {
+    setStatus('刷新失败: ' + e);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '⟳ 刷新全部';
+  }
+}
+
+// ---- 表单 ----
+/* 问题5：显示名称默认填适配器名称 */
+function autoFillName() {
+  const nameInput = document.getElementById('fName');
+  if (editingId) return;                 // 编辑时不覆盖已填名称
+  const type = document.getElementById('fType').value;
+  const a = adapters[type];
+  if (a) nameInput.value = a.name;
+}
+
+function openModal(id) {
+  editingId = id || null;
+  document.getElementById('modalTitle').textContent = id ? '编辑提供商' : '添加提供商';
+  const p = id ? providers.find(x => x.id === id) : null;
+
+  const typeSel = document.getElementById('fType');
+  typeSel.value = p?.type || (Object.keys(adapters)[0] || '');
+  document.getElementById('fName').value = p?.name || '';
+  renderDynamicFields(p);
+  autoFillName();
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+}
+
+function renderDynamicFields(prefill) {
+  const type = document.getElementById('fType').value;
+  const a = adapters[type];
+  document.getElementById('typeDesc').textContent = a?.description || '';
+
+  const wrap = document.getElementById('dynamicFields');
+  wrap.innerHTML = '';
+  const fields = a?.fields || [];
+  const p = prefill || {};
+  fields.forEach(f => {
+    const grp = document.createElement('div');
+    grp.className = 'form-group';
+    let input;
+    const curVal = (p[f.key] !== undefined && p[f.key] !== null) ? p[f.key] : (f.default !== undefined ? f.default : '');
+    if (f.type === 'select') {
+      input = document.createElement('select');
+      input.id = 'f_' + f.key;
+      input.innerHTML = (f.options||[]).map(o => {
+        const val = typeof o === 'object' ? o.value : o;
+        const label = typeof o === 'object' ? o.label : o;
+        const sel = String(curVal) === String(val) ? ' selected' : '';
+        return `<option value="${esc(val)}"${sel}>${esc(label)}</option>`;
+      }).join('');
+    } else {
+      input = document.createElement('input');
+      input.type = f.type === 'password' ? 'password' : (f.type === 'number' ? 'number' : 'text');
+      input.id = 'f_' + f.key;
+      input.placeholder = f.placeholder || '';
+      input.required = !!f.required;
+      if (curVal && f.type !== 'password') input.value = curVal;
+    }
+    const label = document.createElement('label');
+    label.textContent = f.label + (f.required ? ' *' : '');
+    grp.appendChild(label);
+    grp.appendChild(input);
+    wrap.appendChild(grp);
+  });
+}
+
+async function saveProvider() {
+  const type = document.getElementById('fType').value;
+  const a = adapters[type];
+  const body = { id: editingId, type, name: document.getElementById('fName').value.trim() || adapters[type].name };
+
+  for (const f of (a?.fields || [])) {
+    const el = document.getElementById('f_' + f.key);
+    if (!el) continue;
+    let val = el.value.trim();
+    if (f.type === 'password') {
+      if (editingId && !val) continue;   // 编辑且未改密码则保留原值
+      val = val.replace(/\s+/g, '');     // API Key 去除所有空白字符
+    }
+    if (f.required && !val) { toast('请填写：' + f.label, 'error'); return; }
+    body[f.key] = val;
+  }
+
+  try {
+    const res = await fetch(API.providers, {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('保存失败');
+    closeModal();
+    await loadProviders();
+    toast('已保存', 'success');
+  } catch (e) {
+    toast('保存失败: ' + e, 'error');
+  }
+}
+
+async function removeProvider(id) {
+  if (!confirm('确定删除该提供商？')) return;
+  const res = await fetch(`${API.providers}/${id}`, {method:'DELETE'});
+  if (res.ok) { await loadProviders(); toast('已删除', 'success'); }
+}
+
+// ===========================================================================
+// 用量统计 Dashboard
+// ===========================================================================
+const API_STATS = '/api/stats';
+let statsState = { range: '7d', logPage: 0, logTotal: 0 };
+
+function switchTab(name) {
+  document.getElementById('tabQuery').classList.toggle('active', name === 'query');
+  document.getElementById('tabStats').classList.toggle('active', name === 'stats');
+  document.getElementById('viewQuery').style.display = name === 'query' ? '' : 'none';
+  document.getElementById('viewStats').style.display = name === 'stats' ? '' : 'none';
+  if (name === 'stats') loadStats();
+}
+
+function statsRangeParams() {
+  const r = document.getElementById('statRange').value;
+  const now = Math.floor(Date.now()/1000);
+  const dayStart = Math.floor(new Date(new Date().toDateString()).getTime()/1000);
+  switch (r) {
+    case 'today': return `start=${dayStart}&end=${now}`;
+    case '1d':    return `start=${now-86400}&end=${now}`;
+    case '7d':    return `start=${dayStart-6*86400}&end=${now}`;
+    case '14d':   return `start=${dayStart-13*86400}&end=${now}`;
+    case '30d':   return `start=${dayStart-29*86400}&end=${now}`;
+    default: return '';
+  }
+}
+
+function fmtNum(n) {
+  if (n === null || n === undefined) return '0';
+  n = Number(n);
+  if (Math.abs(n) >= 1e9) return (n/1e9).toFixed(2)+'B';
+  if (Math.abs(n) >= 1e6) return (n/1e6).toFixed(2)+'M';
+  if (Math.abs(n) >= 1e3) return (n/1e3).toFixed(1)+'K';
+  return Math.round(n).toString();
+}
+function fmtUsd(n) {
+  n = Number(n||0);
+  if (n === 0) return '$0.00';
+  if (n < 0.01) return '$' + n.toFixed(6);
+  return '$' + n.toFixed(4);
+}
+function fmtTs(ts) {
+  const d = new Date(Number(ts)*1000);
+  const pad = x => String(x).padStart(2,'0');
+  return `${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+let statsReqSeq = 0;   // loadStats 请求序号，防止旧请求覆盖新数据
+async function loadStats() {
+  const seq = ++statsReqSeq;
+  const q = statsRangeParams();
+  const hero = document.getElementById('heroStats');
+  hero.innerHTML = '<div class="hero-card"><div class="hk">加载中…</div></div>';
+  try {
+    const [sum, trends, provs, models, logs, pricing] = await Promise.all([
+      fetch(`${API_STATS}/summary?${q}`).then(r=>r.json()),
+      fetch(`${API_STATS}/trends?${q}`).then(r=>r.json()),
+      fetch(`${API_STATS}/providers?${q}`).then(r=>r.json()),
+      fetch(`${API_STATS}/models?${q}`).then(r=>r.json()),
+      fetch(`${API_STATS}/logs?${q}&page=${statsState.logPage}&page_size=20`).then(r=>r.json()),
+      fetch(`${API_STATS}/pricing`).then(r=>r.json()),
+    ]);
+    if (seq !== statsReqSeq) return;   // 已有更新的请求，丢弃本次结果
+    renderHero(sum);
+    renderChart(trends);
+    renderLogTable(logs);
+    renderProviderTable(provs);
+    renderModelTable(models);
+    renderPricingTable(pricing);
+  } catch (e) {
+    if (seq !== statsReqSeq) return;
+    hero.innerHTML = `<div class="hero-card"><div class="hk">加载失败: ${esc(String(e))}</div></div>`;
+  }
+}
+
+function renderHero(s) {
+  const el = document.getElementById('heroStats');
+  el.innerHTML = `
+    <div class="hero-card">
+      <div class="hk">真实消耗 Tokens</div>
+      <div class="hv accent">${fmtNum(s.real_total_tokens)}</div>
+      <div class="hs">输入 ${fmtNum(s.total_input_tokens)} · 输出 ${fmtNum(s.total_output_tokens)}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hk">总成本</div>
+      <div class="hv green">${fmtUsd(s.total_cost)}</div>
+      <div class="hs">成功率 ${s.success_rate}%</div>
+    </div>
+    <div class="hero-card">
+      <div class="hk">请求数</div>
+      <div class="hv">${fmtNum(s.total_requests)}</div>
+      <div class="hs">成功 ${s.success_count}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hk">缓存</div>
+      <div class="hv">${s.cache_hit_rate}%</div>
+      <div class="hs">命中 ${fmtNum(s.total_cache_read_tokens)} · 写入 ${fmtNum(s.total_cache_creation_tokens)}</div>
+    </div>`;
+}
+
+function renderChart(trends) {
+  const el = document.getElementById('trendChart');
+  if (!trends.length) { el.innerHTML = '<div class="muted" style="padding:30px;text-align:center">暂无数据</div>'; return; }
+  const W = 800, H = 200, PAD = {l:46, r:56, t:12, b:26};
+  const iw = W-PAD.l-PAD.r, ih = H-PAD.t-PAD.b;
+  // 左轴：input/output（小数量级）
+  const maxT = Math.max(...trends.map(t => (t.input_tokens||0)+(t.output_tokens||0)), 1);
+  // 右轴：cache_read/cache_write/cost（大数量级，与 input 分开避免压扁/越界）
+  const maxC = Math.max(
+    ...trends.map(t => Math.max(t.cache_read||0, t.cache_write||0, Number(t.cost)||0)),
+    1);
+  const x = i => PAD.l + i/(trends.length-1 || 1)*iw;
+  const yT = v => PAD.t + ih - (Number(v)||0)/maxT*ih;
+  const yC = v => PAD.t + ih - (Number(v)||0)/maxC*ih;
+
+  const area = (key, color, y) => {
+    const pts = trends.map((t,i) => `${x(i)},${y(t[key]||0)}`).join(' ');
+    return `<path d="M ${PAD.l} ${PAD.t+ih} L ${pts.replace(/ /g,' L ')} L ${x(trends.length-1)} ${PAD.t+ih} Z" fill="${color}" opacity="0.15"/>`;
+  };
+  const line = (key, color, y, dash='') => {
+    const pts = trends.map((t,i) => `${x(i)},${y(t[key]||0)}`).join(' ');
+    return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2"${dash}/>`;
+  };
+
+  const gridY = [0,0.25,0.5,0.75,1].map(f => {
+    const v = Math.round(maxT*f);
+    return `<line x1="${PAD.l}" y1="${PAD.t+ih-f*ih}" x2="${W-PAD.r}" y2="${PAD.t+ih-f*ih}" stroke="var(--card-br)" stroke-width="1"/>
+            <text x="${PAD.l-6}" y="${PAD.t+ih-f*ih+4}" font-size="10" fill="var(--muted)" text-anchor="end">${fmtNum(v)}</text>`;
+  }).join('');
+  const xLabels = trends.length <= 12
+    ? trends.map((t,i) => `<text x="${x(i)}" y="${H-8}" font-size="10" fill="var(--muted)" text-anchor="middle">${esc(t.date)}</text>`).join('')
+    : [0, Math.floor(trends.length/2), trends.length-1].map(i =>
+        `<text x="${x(i)}" y="${H-8}" font-size="10" fill="var(--muted)" text-anchor="middle">${esc(trends[i].date)}</text>`).join('');
+  // 右轴刻度
+  const gridC = [0,0.25,0.5,0.75,1].map(f => {
+    const v = Math.round(maxC*f);
+    return `<text x="${W-PAD.r+6}" y="${PAD.t+ih-f*ih+4}" font-size="10" fill="var(--muted)">${fmtNum(v)}</text>`;
+  }).join('');
+  const cLabel = `<text x="${W-PAD.r}" y="${PAD.t+10}" font-size="10" fill="#a78bfa" text-anchor="end">缓存/成本</text>`;
+
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">
+    ${gridY}${gridC}${cLabel}
+    ${area('input_tokens','#4f7cff',yT)}${area('output_tokens','#22d3a6',yT)}
+    ${area('cache_read','#a78bfa',yC)}${area('cache_write','#f59e0b',yC)}
+    ${line('input_tokens','#4f7cff',yT)}${line('output_tokens','#22d3a6',yT)}
+    ${line('cache_read','#a78bfa',yC)}${line('cache_write','#f59e0b',yC)}
+    ${line('cost','#e5484d',yC,' stroke-dasharray="5,4"')}
+    ${xLabels}
+  </svg>
+  <div class="legend">
+    <span><i style="background:#4f7cff"></i>输入</span>
+    <span><i style="background:#22d3a6"></i>输出</span>
+    <span><i style="background:#a78bfa"></i>缓存读<span class="muted">(右轴)</span></span>
+    <span><i style="background:#f59e0b"></i>缓存写<span class="muted">(右轴)</span></span>
+    <span><i style="background:#e5484d"></i>成本<span class="muted">(右轴)</span></span>
+  </div>`;
+  const legend = el.querySelector('.legend');
+  if (legend) legend.style.cssText = 'display:flex;gap:14px;justify-content:center;margin-top:6px;font-size:11px;color:var(--muted)';
+}
+
+function renderLogTable(logs) {
+  statsState.logTotal = logs.total;
+  document.getElementById('logCount').textContent = `（共 ${logs.total} 条）`;
+  const tb = document.querySelector('#logTable tbody');
+  tb.innerHTML = logs.items.map(l => {
+    const src = l.provider_id === '_session' ? 'Claude (Session)'
+      : l.provider_id === '_codex_session' ? 'Codex (Session)'
+      : l.provider_id === '_gemini_session' ? 'Gemini (Session)'
+      : l.provider_id === '_opencode_session' ? 'OpenCode (Session)' : (l.provider_id||'');
+    const st = l.status_code>=200 && l.status_code<300 ? `<span class="ok">${l.status_code}</span>` : `<span class="err">${l.status_code||''}</span>`;
+    return `<tr>
+      <td>${fmtTs(l.created_at)}</td>
+      <td>${esc(src)}</td>
+      <td>${esc(l.model||'')}${l.request_model && l.request_model!==l.model ? ` <span class="muted">(${esc(l.request_model)})</span>`:''}</td>
+      <td class="num">${fmtNum(l.input_tokens)}</td>
+      <td class="num">${fmtNum(l.output_tokens)}</td>
+      <td class="num">${fmtNum(l.cache_read_tokens)}/${fmtNum(l.cache_creation_tokens)}</td>
+      <td class="num">${fmtUsd(l.total_cost_usd)}</td>
+      <td>${st}</td>
+    </tr>`;
+  }).join('');
+  renderPager();
+}
+
+function renderPager() {
+  const el = document.getElementById('logPager');
+  const page = statsState.logPage, total = statsState.logTotal, size = 20;
+  const pages = Math.ceil(total/size) || 1;
+  let html = `<button class="page-btn" ${page<=0?'disabled':''} onclick="statsState.logPage=${page-1};loadStats()">‹</button>`;
+  for (let i=0;i<pages;i++) {
+    if (pages>9 && i>1 && i<pages-2 && Math.abs(i-page)>1) {
+      if (i===2 || i===pages-3) html += '<span class="muted">…</span>';
+      continue;
+    }
+    html += `<button class="page-btn ${i===page?'cur':''}" onclick="statsState.logPage=${i};loadStats()">${i+1}</button>`;
+  }
+  html += `<button class="page-btn" ${page>=pages-1?'disabled':''} onclick="statsState.logPage=${page+1};loadStats()">›</button>`;
+  el.innerHTML = html;
+}
+
+function renderProviderTable(provs) {
+  const tb = document.querySelector('#providerTable tbody');
+  tb.innerHTML = provs.map(p => {
+    const name = p.provider_id === '_session' ? 'Claude (Session)'
+      : p.provider_id === '_codex_session' ? 'Codex (Session)'
+      : p.provider_id === '_gemini_session' ? 'Gemini (Session)'
+      : p.provider_id === '_opencode_session' ? 'OpenCode (Session)' : p.provider_id;
+    return `<tr>
+      <td>${esc(name)} <span class="muted">(${esc(p.app_type||'')})</span></td>
+      <td class="num">${fmtNum(p.request_count)}</td>
+      <td class="num">${fmtNum(p.total_tokens)}</td>
+      <td class="num">${fmtUsd(p.total_cost)}</td>
+      <td class="num">${p.success_rate}%</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+}
+
+function renderModelTable(models) {
+  const tb = document.querySelector('#modelTable tbody');
+  tb.innerHTML = models.map(m => `<tr>
+    <td>${esc(m.model)}</td>
+    <td class="num">${fmtNum(m.request_count)}</td>
+    <td class="num">${fmtNum(m.total_tokens)}</td>
+    <td class="num">${fmtUsd(m.total_cost)}</td>
+  </tr>`).join('') || '<tr><td colspan="4" class="muted">暂无数据</td></tr>';
+}
+
+function renderPricingTable(pricing) {
+  const tb = document.querySelector('#pricingTable tbody');
+  tb.innerHTML = pricing.map(p => `<tr>
+    <td>${esc(p.model_id)}</td>
+    <td class="num">${p.input_cost_per_million}</td>
+    <td class="num">${p.output_cost_per_million}</td>
+    <td class="num">${p.cache_read_cost_per_million}</td>
+    <td class="num">${p.cache_creation_cost_per_million}</td>
+    <td><button class="icon-btn danger" title="删除" onclick="deletePricing('${esc(p.model_id)}')">✕</button></td>
+  </tr>`).join('');
+}
+
+async function addPricing() {
+  const model_id = document.getElementById('pModel').value.trim();
+  if (!model_id) { toast('请输入模型 ID', 'error'); return; }
+  const body = {
+    model_id,
+    input: document.getElementById('pIn').value,
+    output: document.getElementById('pOut').value,
+    cache_read: document.getElementById('pCR').value,
+    cache_write: document.getElementById('pCW').value,
+  };
+  const res = await fetch(`${API_STATS}/pricing`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  if (res.ok) { toast('已保存', 'success'); document.getElementById('pModel').value=''; loadStats(); }
+}
+
+async function deletePricing(model_id) {
+  if (!confirm('删除定价：' + model_id + '？')) return;
+  const res = await fetch(`${API_STATS}/pricing/delete`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({model_id})});
+  if (res.ok) { toast('已删除', 'success'); loadStats(); }
+}
+
+async function syncSessions() {
+  const btn = document.getElementById('syncSessionsBtn');
+  btn.disabled = true; btn.textContent = '同步中…';
+  try {
+    const res = await fetch(`${API_STATS}/sync`, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    const r = await res.json();
+    const parts = Object.entries(r).filter(([,v])=>v>0).map(([k,v])=>`${k}:${v}`);
+    toast('同步完成' + (parts.length ? ' ' + parts.join(' ') : '（无新增）'), 'success');
+    loadStats();
+  } catch (e) { toast('同步失败: ' + e, 'error'); }
+  finally { btn.disabled = false; btn.textContent = '🔄 同步会话日志'; }
+}
+
+// ---- 工具 ----
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+/* JS 字符串字面量转义（用于 onclick 属性），同时防 HTML 属性逃逸 */
+function escJs(s) {
+  return String(s ?? '')
+    .replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function toast(msg, type='') {
+  const wrap = document.getElementById('toastWrap');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+<script src="./particles.bundle.js"></script>
+</body>
+</html>
