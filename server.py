@@ -23,6 +23,7 @@ import socket
 import sys
 import threading
 import time
+import webbrowser
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -419,6 +420,20 @@ def main():
     print(f"AI 用量查询 已启动: http://{HOST}:{PORT}")
     print(f"  用量代理入口: http://{HOST}:{PORT}/proxy/<providerId>/...")
     print("按 Ctrl+C 停止。")
+
+    # 启动后自动用默认浏览器打开（可用环境变量 AI_USAGE_NO_BROWSER=1 关闭）
+    if os.environ.get("AI_USAGE_NO_BROWSER") != "1":
+        url = f"http://{HOST}:{PORT}"
+
+        def _open_browser():
+            time.sleep(0.5)  # 等服务端口完全就绪
+            try:
+                webbrowser.open(url)
+            except Exception:
+                pass
+
+        threading.Thread(target=_open_browser, daemon=True).start()
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
