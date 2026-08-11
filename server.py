@@ -408,12 +408,17 @@ def _open_browser():
 
 
 def main():
-    # 防重复启动：端口已被占用说明已有实例在运行，直接打开浏览器后退出
+    # 防重复启动：端口已被占用说明已有实例在运行，打开浏览器后退出
     if _is_already_running():
         print(f"[警告] 服务已在运行: http://{HOST}:{PORT}，本次启动已取消。")
         print("如需重启，请先停止现有实例再运行。")
+        # 服务已在运行、端口必然就绪，直接同步打开浏览器再退出
+        # （不能放守护线程：sys.exit 会立即终止进程，线程来不及执行）
         if os.environ.get("AI_USAGE_NO_BROWSER") != "1":
-            threading.Thread(target=_open_browser, daemon=True).start()
+            try:
+                webbrowser.open(f"http://{HOST}:{PORT}")
+            except Exception:
+                pass
         sys.exit(0)
 
     usage_tracking.init_all()
