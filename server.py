@@ -398,11 +398,22 @@ def _is_already_running():
         return False
 
 
+def _open_browser():
+    """后台线程打开默认浏览器（延迟等端口就绪）。"""
+    time.sleep(0.5)
+    try:
+        webbrowser.open(f"http://{HOST}:{PORT}")
+    except Exception:
+        pass
+
+
 def main():
-    # 防重复启动：端口已被占用说明已有实例在运行
+    # 防重复启动：端口已被占用说明已有实例在运行，直接打开浏览器后退出
     if _is_already_running():
         print(f"[警告] 服务已在运行: http://{HOST}:{PORT}，本次启动已取消。")
         print("如需重启，请先停止现有实例再运行。")
+        if os.environ.get("AI_USAGE_NO_BROWSER") != "1":
+            threading.Thread(target=_open_browser, daemon=True).start()
         sys.exit(0)
 
     usage_tracking.init_all()
@@ -423,15 +434,6 @@ def main():
 
     # 启动后自动用默认浏览器打开（可用环境变量 AI_USAGE_NO_BROWSER=1 关闭）
     if os.environ.get("AI_USAGE_NO_BROWSER") != "1":
-        url = f"http://{HOST}:{PORT}"
-
-        def _open_browser():
-            time.sleep(0.5)  # 等服务端口完全就绪
-            try:
-                webbrowser.open(url)
-            except Exception:
-                pass
-
         threading.Thread(target=_open_browser, daemon=True).start()
 
     try:
