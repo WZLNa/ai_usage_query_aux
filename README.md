@@ -24,17 +24,17 @@
 
 ## 截图展示
 
-![4aa767a5fadcdd7adbc1dd5cf888f043](./pictures/4aa767a5fadcdd7adbc1dd5cf888f043.png)
+![4aa767a5fadcdd7adbc1dd5cf888f043](E:\WZLN\技术_项目\A项目_程序\0纯ai制作\ai用量查询\pictures\4aa767a5fadcdd7adbc1dd5cf888f043.png)
 
-![9042497b2155b8c06d27eaeed69e0d97](./pictures/9042497b2155b8c06d27eaeed69e0d97.png)
+![9042497b2155b8c06d27eaeed69e0d97](pictures\9042497b2155b8c06d27eaeed69e0d97.png)
 
-![image-20260811144138461](./pictures/image-20260811144138461.png)
+![image-20260811144138461](pictures\image-20260811144138461.png)
 
-![image-20260811144314623](./pictures/image-20260811144314623.png)
+![image-20260811144314623](pictures\image-20260811144314623.png)
 
-![ScreenShot_2026-08-11_144343_202](./pictures/ScreenShot_2026-08-11_144343_202.png)
+![ScreenShot_2026-08-11_144343_202](pictures\ScreenShot_2026-08-11_144343_202.png)
 
-![ScreenShot_2026-08-11_144416_015](./pictures/ScreenShot_2026-08-11_144416_015.png)
+![ScreenShot_2026-08-11_144416_015](pictures\ScreenShot_2026-08-11_144416_015.png)
 
 ## 快速开始
 
@@ -137,6 +137,7 @@ base_url = http://127.0.0.1:8123/proxy/<providerId>
 | `gemini_official` | Gemini CLI 订阅 | `POST cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota` |
 | `grok_build` | Grok Build 订阅（gRPC-web） | `POST grok.com GetGrokCreditsConfig` |
 | `github_copilot` | GitHub Copilot | `GET api.github.com/copilot_internal/user` |
+| `opencode_go` | OpenCode Go 订阅 | `GET opencode.ai/zen/go/v1/usage` |
 
 ### 网关 / 通用
 

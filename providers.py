@@ -6,7 +6,7 @@ providers.py —— AI 服务商余额 / TokenPlan 用量查询适配器注册�
 
   [余额类]        deepseek / stepfun / siliconflow / openrouter / novita
   [Coding Plan]   kimi / zhipu(国内·国际·团队) / minimax / zenmux / volcengine
-  [官方订阅]      claude_official / codex_official / gemini_official / grok_build / github_copilot
+  [官方订阅]      claude_official / codex_official / gemini_official / grok_build / github_copilot / opencode_go
   [网关类]        newapi / openai_billing / custom_http
 
 如何新增一个提供商（推荐方式一）：
@@ -1300,6 +1300,75 @@ class GrokBuildAdapter(ProviderAdapter):
             joined = " · ".join(dict.fromkeys(s for _, _, s in strs))[:80]
             if joined:
                 rows.append({"label": "附加信息", "value": joined, "unit": ""})
+        return {"ok": True, "rows": rows}
+
+
+# ---------------------------------------------------------------------------
+# OpenCode Go 订阅（OpenCode Go 套餐额度）
+#   GET https://opencode.ai/zen/go/v1/usage
+#   鉴权: Authorization: Bearer {api_key}（Anthropic 兼容 API Key，即 GO key）
+#   响应 usage.{rolling,weekly,monthly}.{percent, resetsAt}
+#   （兼容 usagePercent / resetInSec 等历史字段名）
+# ---------------------------------------------------------------------------
+@register("opencode_go", "OpenCode Go 订阅", "OpenCode Go 套餐额度（滚动/周/月百分比）")
+class OpencodeGoAdapter(ProviderAdapter):
+    fields = [
+        {"key": "api_key", "label": "API Key", "type": "password", "required": True,
+         "placeholder": "粘贴 OpenCode Go 的 API Key"},
+        {"key": "base_url", "label": "站点地址 (可选)", "type": "text", "required": False,
+         "placeholder": "https://opencode.ai"},
+    ]
+
+    def query(self, cfg):
+        token = (cfg.get("api_key") or "").strip()
+        if not token:
+            return {"ok": False, "error": "缺少 API Key"}
+        base = (cfg.get("base_url") or "https://opencode.ai").strip().rstrip("/")
+        status, raw = self._http("GET", f"{base}/zen/go/v1/usage",
+                                 headers={"Authorization": f"Bearer {token}",
+                                          "User-Agent": "cc-switch",
+                                          "Accept": "application/json"})
+        data = self._parse_resp(raw, status)
+        if status >= 400:
+            return {"ok": False, "error": f"HTTP {status}: {json.dumps(data, ensure_ascii=False)}"}
+        if not isinstance(data, dict):
+            return {"ok": False, "error": "返回格式异常"}
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else data
+        if not isinstance(usage, dict):
+            return {"ok": False, "error": "响应缺少 usage 字段"}
+
+        def window_name(key):
+            return {"rolling": "滚动 5h", "weekly": "本周", "monthly": "本月"}.get(key, key)
+
+        rows = []
+        for key, w in usage.items():
+            if not isinstance(w, dict):
+                continue
+            pct = None
+            for k in ("percent", "usagePercent", "usedPercent"):
+                if k in w and w[k] is not None:
+                    try:
+                        pct = float(w[k])
+                        break
+                    except Exception:
+                        continue
+            if pct is None:
+                continue
+            remaining = max(100 - pct, 0)
+            rows.append({"label": window_name(key), "value": f"剩余 {remaining:.1f}%", "unit": "",
+                         "emph": True})
+            rows.append({"label": "已用", "value": f"{pct:.1f}%", "unit": ""})
+            reset = None
+            if w.get("resetsAt"):
+                reset = w["resetsAt"]
+            elif "resetInSec" in w or "resetInSeconds" in w:
+                reset = self._fmt_ts(w.get("resetInSec") or w.get("resetInSeconds"))
+            if reset:
+                rows.append({"label": "重置", "value": str(reset), "unit": ""})
+            if w.get("status") and str(w["status"]) != "ok":
+                rows.append({"label": "状态", "value": str(w["status"]), "unit": ""})
+        if not rows:
+            return {"ok": False, "error": f"未找到用量窗口: {json.dumps(data, ensure_ascii=False)[:300]}"}
         return {"ok": True, "rows": rows}
 
 
